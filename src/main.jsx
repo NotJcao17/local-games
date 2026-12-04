@@ -26,7 +26,7 @@ function SubHeader({ back = "#/", label = "Inicio" }) {
 function SettingsDialog({ state, reset }) {
   const ref = useRef(null);
   const [confirm, setConfirm] = useState(false);
-  function close() { setConfirm(false); ref.current.close(); }
+  function close() { setConfirm(false); ref.current?.close(); }
   return <>
     <Button variant="outline" icon={Menu} onClick={() => ref.current.showModal()}>Partida</Button>
     <dialog ref={ref} className="play-dialog" onClose={() => setConfirm(false)} onClick={e => { if (e.target === ref.current) close(); }}>

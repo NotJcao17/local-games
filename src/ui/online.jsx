@@ -12,15 +12,28 @@ export function writeStorage(key, data) {
 const sessionKey = code => "ronda:session:" + code;
 export const cleanCode = code => code.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, "").slice(0, 5);
 
-async function request(path, { method = "GET", token, body, signal } = {}) {
+async function request(path, { method = "GET", token, body, signal, timeout = 12000 } = {}) {
   const headers = {};
   if (token) headers.Authorization = "Bearer " + token;
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal, cache: "no-store" });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw Object.assign(new Error(data?.message ?? "No se pudo conectar con la sala. Intenta de nuevo."), { status: res.status });
-  return data;
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, timeout);
+  try {
+    const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined, signal: controller.signal, cache: "no-store" });
+    if (res.status === 204) return null;
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw Object.assign(new Error(data?.message ?? "No se pudo conectar con la sala. Intenta de nuevo."), { status: res.status });
+    return data;
+  } catch (error) {
+    if (error.status) throw error;
+    throw new Error("No se pudo conectar con la sala. Revisa tu conexión e inténtalo de nuevo.");
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
 const memoryTokens = new Map();
@@ -43,7 +56,7 @@ export function OnlineForm({ game, invite }) {
     setBusy(true);
     try {
       const path = game ? "/api/rooms" : "/api/rooms/" + code + "/join";
-      saveSession(await request(path, { method: "POST", body: { name, ...(game ? { game } : {}) }, signal: AbortSignal.timeout(15000) }));
+      saveSession(await request(path, { method: "POST", body: { name, ...(game ? { game } : {}) }, timeout: 15000 }));
       if (invite) window.dispatchEvent(new CustomEvent("ronda-session"));
     } catch (e) {
       setError(e.message);
@@ -94,7 +107,7 @@ export function OnlineRoom({ code, render }) {
       pending = true;
       try {
         const url = path + (version.current === null ? "" : "?since=" + version.current);
-        const next = await request(url, { token, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) });
+        const next = await request(url, { token, signal: controller.signal, timeout: 8000 });
         if (live) { setConnection(""); accept(next); }
       } catch (e) {
         if (!live) return;
@@ -126,7 +139,7 @@ export function OnlineRoom({ code, render }) {
     setError("");
     try {
       const data = state.match ? { ...action, match: state.match.id, step: state.match.step } : action;
-      accept(await request(path, { token, method: "POST", body: data, signal: AbortSignal.timeout(12000) }));
+      accept(await request(path, { token, method: "POST", body: data }));
       return true;
     } catch (e) { setError(e.message); return false; }
     finally { lock.current = false; setBusy(false); }

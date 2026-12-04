@@ -40,7 +40,9 @@ export function CircleGame({ state, send, busy, expired, next, reset, name }) {
     {guess && <div className="stage-content"><p>Pista de {name(m.giver)}</p><h2 className="big-word">{m.clue}</h2>
       {canChoose ? <>
         <p>{m.tie ? "Hay empate. Elijan juntos entre estos huecos." : "¿Entre qué dos palabras va la pista?"}</p>
-        <div className="choices">{m.ring.map((entry, index) => (!m.tie || m.tie.includes(index)) && <button type="button" key={entry.position} className={"choice" + (index === gap ? " chosen" : "")} aria-pressed={index === gap} disabled={busy} onClick={() => setGap(index)}><span>{entry.word}</span><span className="clue-plus">+</span><span>{m.ring[(index + 1) % m.ring.length].word}</span></button>)}</div>
+        <div className="choices gap-choices">{m.ring.map((entry, index) => (!m.tie || m.tie.includes(index)) && <button type="button" key={entry.position} className={"choice" + (index === gap ? " chosen" : "")} aria-pressed={index === gap} disabled={busy} onClick={() => setGap(index)}>
+          <span>{entry.word}</span><span className="clue-plus" aria-hidden="true">+</span><span>{m.ring[(index + 1) % m.ring.length].word}</span>{index === gap && <Check size={17} aria-hidden="true" />}
+        </button>)}</div>
         <Button icon={Check} disabled={gap === null || busy} onClick={() => send({ type: "place", gap })}>Confirmar hueco</Button>
       </> : <p>{expired ? "Tiempo agotado." : m.stage === "c-tie" ? "El anfitrión resolverá el empate." : m.giver === state.you ? "El resto del grupo está buscando el hueco." : "Tu voto se guardó."}</p>}
     </div>}
