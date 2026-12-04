@@ -70,6 +70,7 @@ export function cleanSettings(game, values) {
   if (game === "music") return {
     playlist: inList(v.playlist, Object.keys(playlists), d.playlist),
     musicMode: inList(v.musicMode, ["choice", "free"], d.musicMode),
+    oralAnswer: inList(v.oralAnswer, ["both", "title", "either"], d.oralAnswer),
     rounds: bounded(v.rounds, d.rounds, 3, 20), clip: inList(Number(v.clip), [10, 20, 30], d.clip),
     seconds,
   };
@@ -87,10 +88,10 @@ function start(room, now) {
   engines[game].start(room, room.match, now);
 }
 
-const localHandoffs = ["w-reveal", "w-night", "w-vote", "w-hunt", "i-reveal", "i-vote", "i-guess", "m-answer", "c-handoff", "c-clue"];
+const localHandoffs = ["w-reveal", "w-night", "w-vote", "w-hunt", "i-reveal", "c-handoff", "c-clue"];
 
 export function activeActor(room) {
-  return room.match && localHandoffs.includes(room.match.stage) ? engines[room.game].pending(room.match)[0] ?? HOST : HOST;
+  return room.match && localHandoffs.includes(room.match.stage) ? engines[room.game].pending(room.match, room)[0] ?? HOST : HOST;
 }
 
 export function changeRoom(original, authenticated, action, now = Date.now()) {
@@ -150,7 +151,7 @@ export function projectRoom(room, authenticated) {
   const result = { code: room.code, mode: room.mode, game: room.game, you: actor, host, hostId: room.host, players, settings, ownContribution: own?.contribution ?? "", version: room.version };
   if (!room.match) return { ...result, match: null };
   const m = room.match;
-  const remaining = engines[room.game].pending(m);
+  const remaining = engines[room.game].pending(m, room);
   return { ...result, match: {
     id: m.id, stage: m.stage, step: m.step, round: m.round, deadline: m.deadline,
     people: m.people, pending: remaining.length, canAct: remaining.includes(actor),

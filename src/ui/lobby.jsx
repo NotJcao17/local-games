@@ -47,7 +47,8 @@ function ImpostorSettings({ draft: d, apply }) {
 function MusicSettings({ draft: d, apply, online }) {
   return <>
     <SelectField label="Selección musical" value={d.playlist} onChange={v => apply("playlist", v)} options={Object.entries(playlists)} />
-    <SelectField label="Tipo de respuesta" value={d.musicMode} onChange={v => apply("musicMode", v)} options={[["choice", "Opción múltiple"], ["free", "Escribir título y artista"]]} />
+    {online ? <SelectField label="Tipo de respuesta" value={d.musicMode} onChange={v => apply("musicMode", v)} options={[["choice", "Opción múltiple"], ["free", "Escribir título y artista"]]} /> :
+      <SelectField label="Qué vale el punto" value={d.oralAnswer ?? "both"} onChange={v => apply("oralAnswer", v)} options={[["both", "Título y artista"], ["title", "Solo el título"], ["either", "Título o artista"]]} help="El DJ comprueba lo que digan en voz alta y registra a quien acertó primero." />}
     <div className="field-grid">
       <NumberField label="Canciones" value={d.rounds} min={3} max={20} onChange={v => apply("rounds", v)} />
       <SelectField label="Duración del fragmento" value={d.clip} onChange={v => apply("clip", Number(v))} options={[[10, "10 s"], [20, "20 s"], [30, "30 s"]]} />

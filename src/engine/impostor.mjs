@@ -27,7 +27,8 @@ export function impostorStart(room, match, now) {
   stage(match, "i-reveal", now, room.mode === "room" ? 70 : 0);
 }
 
-export function impostorPending(match) {
+export function impostorPending(match, room) {
+  if (room.mode === "local" && match.stage !== "i-reveal") return [];
   const active = match.people.filter(id => !match.found.includes(id));
   const sources = { "i-reveal": match.people, "i-vote": active, "i-guess": match.impostors };
   return (sources[match.stage] ?? []).filter(id => !Object.hasOwn(match.answers, id));
@@ -47,6 +48,10 @@ function outcome(room, match, winner, reason, now) {
 function countVote(room, match, now) {
   const leaders = pluralTop(match.answers);
   match.ballots.push({ votes: { ...match.answers }, leaders });
+  resolveVote(room, match, leaders, now);
+}
+
+function resolveVote(room, match, leaders, now) {
   if (leaders.length !== 1) {
     if (!match.runoff && leaders.length > 1) {
       match.suspects = leaders;
@@ -75,7 +80,7 @@ function countVote(room, match, now) {
 
 export function impostorAct(room, actor, action, now) {
   const m = room.match;
-  const pending = impostorPending(m);
+  const pending = impostorPending(m, room);
   switch (m.stage) {
     case "i-reveal":
       if (action.type === "close") {
@@ -96,6 +101,15 @@ export function impostorAct(room, actor, action, now) {
       } else beginVote(m, room, now);
       break;
     case "i-vote":
+      if (room.mode === "local") {
+        onlyHost(room, actor);
+        const leaders = action.leaders;
+        check(action.type === "record-vote" && Array.isArray(leaders) && leaders.length <= m.suspects.length &&
+          new Set(leaders).size === leaders.length && leaders.every(id => m.suspects.includes(id)), "Registra a quienes recibieron más señalamientos.");
+        m.ballots.push({ leaders: [...leaders] });
+        resolveVote(room, m, leaders, now);
+        break;
+      }
       if (action.type === "close") {
         onlyHost(room, actor);
         check(canClose(m, now), "Todavía queda tiempo para votar.");
@@ -107,6 +121,13 @@ export function impostorAct(room, actor, action, now) {
       if (answer(m, actor, action.target, pending)) countVote(room, m, now);
       break;
     case "i-guess": {
+      if (room.mode === "local") {
+        onlyHost(room, actor);
+        check(action.type === "record-guess" && (action.winner === null || m.impostors.includes(action.winner)), "Registra quién acertó la palabra.");
+        if (action.winner === null) outcome(room, m, "group", "El grupo conservó la palabra secreta.", now);
+        else outcome(room, m, "impostors", nameOf(room, action.winner) + " adivinó la palabra.", now);
+        break;
+      }
       if (action.type === "close") {
         onlyHost(room, actor);
         check(canClose(m, now), "El último intento sigue abierto.");
@@ -144,6 +165,7 @@ export function impostorView(room, viewer) {
     scores: m.scores, order: m.order, suspects: m.suspects, found: m.found,
     runoff: m.runoff, lap: m.lap, result: m.result && finished ? m.result : null,
     answer: finished ? m.word.word : null, impostors: finished ? m.impostors : null,
+    verificationWord: room.mode === "local" && m.stage === "i-guess" ? m.word.word : null,
     ballots: finished ? m.ballots : null,
     card: m.stage === "i-reveal" && !Object.hasOwn(m.answers, viewer) ? card : null,
     ownCard: room.mode === "room" && ["i-discuss", "i-vote"].includes(m.stage) ? card : null,

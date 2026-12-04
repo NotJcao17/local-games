@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Disc3, Headphones, Music2, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
-import { Button, ErrorLine, Field, PrivateCard, Scoreboard, Wait } from "./shared.jsx";
+import { Check, Disc3, Eye, EyeOff, Headphones, Music2, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
+import { Button, ErrorLine, Field, Scoreboard, Wait } from "./shared.jsx";
 import { browserPreview, clearBrowserPreview } from "./deezer.mjs";
 
 function AudioClip({ src, trackId, seconds }) {
@@ -71,6 +71,50 @@ function AudioClip({ src, trackId, seconds }) {
   </div>;
 }
 
+const roundCriterion = {
+  both: "El punto es para quien diga primero el título y el artista.",
+  title: "El punto es para quien diga primero el título.",
+  either: "El punto es para quien diga primero el título o el artista.",
+};
+
+function AwardControl({ state, send, busy, correction = false, onSave }) {
+  const previous = state.match.result?.awardedTo;
+  const initial = correction ? previous ?? "none" : "";
+  const [winner, setWinner] = useState(initial);
+  return <form className="form-stack stage-form" onSubmit={async e => {
+    e.preventDefault();
+    if (await send({ type: "award-track", player: winner === "none" ? null : winner })) onSave?.();
+  }}>
+    <Field label="Quién acertó"><select value={winner} onChange={e => setWinner(e.target.value)} required>
+      <option value="" disabled>Elige a un jugador</option>
+      {state.players.filter(p => state.match.people.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      <option value="none">Nadie acertó</option>
+    </select></Field>
+    <Button icon={Check} disabled={busy || !winner || correction && winner === initial}>
+      {correction ? "Guardar corrección" : winner === "none" ? "Cerrar sin punto" : "Otorgar 1 punto"}
+    </Button>
+  </form>;
+}
+
+function DjRound({ state, send, busy }) {
+  const m = state.match;
+  const [revealed, setRevealed] = useState(false);
+  const song = m.djTrack;
+  return <div className="stage-content">
+    <h2>Adivinen en voz alta</h2>
+    <p>{roundCriterion[state.settings.oralAnswer] ?? roundCriterion.both}</p>
+    <AudioClip src={m.audio} trackId={m.deezerId} seconds={state.settings.clip} />
+    <Button type="button" variant={revealed ? "outline" : "primary"} icon={revealed ? EyeOff : Eye} disabled={busy} onClick={() => setRevealed(!revealed)}>
+      {revealed ? "Ocultar respuesta" : "Ver respuesta · solo DJ"}
+    </Button>
+    {revealed && <>
+      <div className="result-word"><strong>{song.title}</strong><span>{song.artist}{song.year ? " · " + song.year : ""}</span></div>
+      <AwardControl state={state} send={send} busy={busy} />
+    </>}
+    {m.canSkip && <Button type="button" variant="text" disabled={busy} onClick={() => send({ type: "skip-track" })}>Cambiar fragmento</Button>}
+  </div>;
+}
+
 export function Music({ state, send, busy, expired, next, reset, name }) {
   const m = state.match;
   const local = state.mode === "local";
@@ -79,10 +123,11 @@ export function Music({ state, send, busy, expired, next, reset, name }) {
   const [adjust, setAdjust] = useState(false);
   if (m.stage === "m-ready") return <div className="stage-content">
     <span className="wait-symbol vinyl-symbol"><Disc3 size={33} /></span>
-    <h2>Todo listo para escuchar</h2><p>{local ? "Suban el volumen. Escuchen juntos y después pasen el celular para responder." : "Ten a mano tus audífonos o activa el volumen de tu dispositivo."}</p>
+    <h2>Todo listo para escuchar</h2><p>{local ? "El DJ reproduce el fragmento y el grupo contesta en voz alta." : "Ten a mano tus audífonos o activa el volumen de tu dispositivo."}</p>
     {state.host && <Button icon={Headphones} disabled={busy} onClick={next}>Abrir la ronda</Button>}
   </div>;
   if (m.stage === "m-answer") {
+    if (local) return <DjRound state={state} send={send} busy={busy} />;
     const form = <div className="stage-content">
       <h2>¿Qué canción suena?</h2><p>Un punto por el título y otro por el artista.</p>
       <form className="form-stack stage-form" onSubmit={e => { e.preventDefault(); send({ type: "song", title, artist }); }}>
@@ -97,21 +142,23 @@ export function Music({ state, send, busy, expired, next, reset, name }) {
       </form>
     </div>;
     return <>
-      {!expired && (m.canAct || local) && <AudioClip src={m.audio} trackId={m.deezerId} seconds={state.settings.clip} />}
-      {!m.canAct || expired ? <Wait text={expired ? "Se acabó el tiempo para responder." : "Las respuestas aparecerán cuando cierre la ronda."}>{expired ? "Tiempo agotado" : "Respuesta guardada"}</Wait> :
-        local ? <PrivateCard name={name(m.handoff)} label="Respuesta privada">{form}</PrivateCard> : form}
+      {!expired && m.canAct && <AudioClip src={m.audio} trackId={m.deezerId} seconds={state.settings.clip} />}
+      {!m.canAct || expired ? <Wait text={expired ? "Se acabó el tiempo para responder." : "Las respuestas aparecerán cuando cierre la ronda."}>{expired ? "Tiempo agotado" : "Respuesta guardada"}</Wait> : form}
       {state.host && <div className="stage-tools">
-        {(m.canSkip || expired && !local) && <Button variant="text" type="button" onClick={() => send({ type: "skip-track" })} disabled={busy}>Cambiar canción</Button>}
+        {(m.canSkip || expired) && <Button variant="text" type="button" onClick={() => send({ type: "skip-track" })} disabled={busy}>Cambiar canción</Button>}
         {expired && <Button onClick={() => send({ type: "close" })} disabled={busy}>Ver respuestas</Button>}
       </div>}
     </>;
   }
   const over = m.stage === "m-end";
+  const manual = Object.hasOwn(m.result, "awardedTo");
   return <div className="stage-content">
     <span className="wait-symbol"><Music2 size={30} /></span>
     <h2>{over ? "Marcador final" : m.result.title}</h2>
     {over ? <p>{state.settings.rounds} canciones completadas.</p> : <p className="result-artist">{m.result.artist}{m.result.year ? " · " + m.result.year : ""}</p>}
-    {!over && <div className="answers-table">
+    {!over && manual && <p className="finding">{m.result.awardedTo ? name(m.result.awardedTo) + " ganó 1 punto." : "Esta ronda quedó sin punto."}</p>}
+    {!over && manual && adjust && <AwardControl state={state} send={send} busy={busy} correction onSave={() => setAdjust(false)} />}
+    {!over && !manual && <div className="answers-table">
       {Object.entries(m.result.guesses).map(([id, response]) => <div className="answer-row" key={id}><strong>{name(id)}</strong>
         <span><span className={response.correctTitle ? "answer-correct" : ""}>{response.title || "Sin título"}</span><span className={response.correctArtist ? "answer-correct" : ""}>{response.artist || "Sin artista"}</span></span>
         <strong>+{response.points}</strong>
@@ -121,7 +168,7 @@ export function Music({ state, send, busy, expired, next, reset, name }) {
     <Scoreboard players={state.players} scores={m.scores} title={over ? "Clasificación" : "Marcador"} />
     {state.host && <div className="actions center">
       <Button disabled={busy} icon={over ? RotateCcw : Volume2} onClick={over ? reset : next}>{over ? "Volver a los ajustes" : m.round >= state.settings.rounds ? "Ver marcador final" : "Siguiente canción"}</Button>
-      {!over && state.settings.musicMode === "free" && <Button variant="outline" onClick={() => setAdjust(!adjust)}>{adjust ? "Cerrar ajustes" : "Revisar puntuación"}</Button>}
+      {!over && (manual || state.settings.musicMode === "free") && <Button variant="outline" onClick={() => setAdjust(!adjust)}>{adjust ? "Cerrar corrección" : manual ? "Corregir punto" : "Revisar puntuación"}</Button>}
     </div>}
     {!over && <a className="provider-link" href={"https://www.deezer.com/search/" + encodeURIComponent(m.result.artist + " " + m.result.title)} target="_blank" rel="noreferrer">Escuchar en Deezer</a>}
   </div>;

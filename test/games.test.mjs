@@ -21,7 +21,7 @@ function reveal(r) {
   return r;
 }
 
-test("el reparto, las votaciones y un segundo intento de El Impostor funcionan en local", () => {
+test("El Impostor local pasa las tarjetas y registra el señalamiento y el intento oral", () => {
   let r = local("impostor", 4);
   r = play(r, { type: "start", values: { categories: [], custom: "chamoy|dulce\nmole|plato", rounds: 2, lastGuess: true } });
   const firstWord = r.match.word.word;
@@ -40,9 +40,21 @@ test("el reparto, las votaciones y un segundo intento de El Impostor funcionan e
   assert.equal(seen.size, 4);
   assert.notEqual(r.match.step, r0.match.step);
   r = play(r, { type: "advance" });
-  while (r.match.stage === "i-vote") r = play(r, { type: "vote", target: activeActor(r) === imp ? "-" : imp });
+  const other = r.match.people.find(id => id !== imp);
+  const outside = r.match.people.find(id => id !== imp && id !== other);
+  assert.equal(projectRoom(r).match.handoff, null);
+  assert.equal(projectRoom(r).match.pending, 0);
+  assert.throws(() => play(r, { type: "vote", target: imp }), /señalamiento/);
+  r = play(r, { type: "record-vote", leaders: [imp, other] });
+  assert.equal(r.match.runoff, true);
+  assert.deepEqual(projectRoom(r).match.suspects, [imp, other]);
+  assert.throws(() => play(r, { type: "record-vote", leaders: [outside] }), /señalamientos/);
+  r = play(r, { type: "record-vote", leaders: [imp] });
   assert.equal(r.match.stage, "i-guess");
-  r = play(r, { type: "guess", value: firstWord.toUpperCase() });
+  assert.equal(projectRoom(r).match.handoff, null);
+  assert.equal(projectRoom(r).match.verificationWord, firstWord);
+  assert.throws(() => play(r, { type: "record-guess", winner: other }), /acertó/);
+  r = play(r, { type: "record-guess", winner: imp });
   assert.equal(r.match.result.winner, "impostors");
   assert.equal(r.match.scores[imp], 1);
   r = play(r, { type: "advance" });
@@ -67,6 +79,15 @@ test("las vistas de sala descartan votos ajenos, tokens y secretos", () => {
   }
   assert.throws(() => changeRoom(r, guest.id, { type: "ack", match: r.match.id, step: r.match.step + 1 }), /ronda avanzó/);
   assert.throws(() => joinRoom(r, "Mar"), /ya empezó/);
+  for (const p of r.players) r = play(r, { type: "ack" }, p.id);
+  r = play(r, { type: "advance" });
+  const imp = r.match.impostors[0];
+  assert.throws(() => play(r, { type: "record-vote", leaders: [imp] }), /Elige a otra persona/);
+  for (const p of r.players) r = play(r, { type: "vote", target: p.id === imp ? "-" : imp }, p.id);
+  assert.equal(r.match.stage, "i-guess");
+  assert.equal(projectRoom(r, owner.id).match.verificationWord, null);
+  r = play(r, { type: "guess", value: r.match.word.word }, imp);
+  assert.equal(r.match.result.winner, "impostors");
 });
 
 test("Luna de Lobos permite investigar una vez y conserva la privacidad", () => {
@@ -127,8 +148,8 @@ test("Círculo oculta la posición, conserva la vuelta circular y permite cerrar
   assert.equal(r.match.lives, 1);
 });
 
-test("Pista Oculta suma por separado y acepta ajustes sin repetir canción", () => {
-  let r = local("music", 2);
+test("Pista Oculta en sala suma por separado y acepta ajustes sin repetir canción", () => {
+  let r = online("music", 2);
   r = play(r, { type: "start", values: { musicMode: "choice", rounds: 3, playlist: "mix" } });
   const track = r.match.track;
   const [, title, artist] = trackCatalog.get(track);
@@ -138,8 +159,10 @@ test("Pista Oculta suma por separado y acepta ajustes sin repetir canción", () 
   assert.ok(keyTitle);
   const keyArtist = r.match.choices.artists.find(t => musicMatch(t, artist));
   assert.ok(keyArtist);
-  r = play(r, { type: "song", title: keyTitle, artist: keyArtist });
-  r = play(r, { type: "song", title: "", artist: "" });
+  assert.equal(projectRoom(r, r.host).match.djTrack, null);
+  assert.throws(() => play(r, { type: "award-track", player: first }), /Envía tu respuesta/);
+  r = play(r, { type: "song", title: keyTitle, artist: keyArtist }, first);
+  r = play(r, { type: "song", title: "", artist: "" }, second);
   assert.equal(r.match.scores[first], 2);
   assert.equal(r.match.scores[second], 0);
   r = play(r, { type: "adjust", player: second, field: "artist" });
@@ -148,6 +171,34 @@ test("Pista Oculta suma por separado y acepta ajustes sin repetir canción", () 
   assert.notEqual(r.match.track, track);
   assert.ok(musicMatch("Beyonce", "Beyoncé"));
   assert.ok(musicMatch("La Camisa Negra", "La Camisa Negra (Remastered)"));
+});
+
+test("Pista Oculta local permite al DJ cambiar el fragmento y adjudicar un solo punto", () => {
+  let r = play(local("music", 2), { type: "start", values: { oralAnswer: "title" } });
+  const [first, second] = r.match.people;
+  const original = r.match.track;
+  const view = projectRoom(r).match;
+  assert.equal(view.stage, "m-answer");
+  assert.equal(view.handoff, null);
+  assert.equal(view.pending, 0);
+  assert.equal(view.choices, null);
+  assert.equal(view.djTrack.title, trackCatalog.get(original)[1]);
+  assert.throws(() => play(r, { type: "song", title: view.djTrack.title, artist: "" }), /El DJ registra/);
+  r = play(r, { type: "skip-track" });
+  assert.equal(r.match.round, 1);
+  assert.notEqual(r.match.track, original);
+  r = play(r, { type: "award-track", player: first });
+  assert.equal(r.match.stage, "m-result");
+  assert.equal(r.match.scores[first], 1);
+  r = play(r, { type: "award-track", player: first });
+  assert.equal(r.match.scores[first], 1);
+  r = play(r, { type: "award-track", player: second });
+  assert.deepEqual([r.match.scores[first], r.match.scores[second]], [0, 1]);
+  r = play(r, { type: "advance" });
+  assert.equal(r.match.round, 2);
+  r = play(r, { type: "award-track", player: null });
+  assert.deepEqual([r.match.scores[first], r.match.scores[second]], [0, 1]);
+  assert.equal(r.match.result.awardedTo, null);
 });
 
 test("los catálogos contienen variedad y fichas originales identificadas", () => {

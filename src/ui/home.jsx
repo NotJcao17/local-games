@@ -27,7 +27,7 @@ export function Home() {
         <div className="game-grid">{Object.entries(games).map(([id, game]) => <GameCard key={id} id={id} game={game} />)}</div>
       </section>
       <section className="ways" aria-label="Formas de jugar">
-        <div><Smartphone size={24} aria-hidden="true" /><div><h3>Un solo celular</h3><p>Pasen el teléfono para ver tarjetas y votar en privado.</p></div></div>
+        <div><Smartphone size={24} aria-hidden="true" /><div><h3>Un solo celular</h3><p>Compartan el teléfono y jueguen juntos en la misma mesa.</p></div></div>
         <div><UsersRound size={25} aria-hidden="true" /><div><h3>Una sala, varios celulares</h3><p>Compartan el código. A cada quien le toca su propia pantalla.</p></div></div>
       </section>
     </main>
@@ -42,7 +42,7 @@ export function GameMenu({ id }) {
     <div className="menu-copy">
       <h1>{game.name}</h1><GameMeta game={game} /><p>{game.intro}</p>
       <fieldset className="mode-list"><legend>¿Cómo van a jugar?</legend>
-        <a className="mode-link" href={"#/local/" + id}><Smartphone size={26} aria-hidden="true" /><span><strong>Un solo celular</strong><small>Pasen el teléfono por turnos.</small></span></a>
+        <a className="mode-link" href={"#/local/" + id}><Smartphone size={26} aria-hidden="true" /><span><strong>Un solo celular</strong><small>{game.tableMode ?? "Pasen el teléfono por turnos."}</small></span></a>
         <a className="mode-link" href={"#/crear/" + id}><UsersRound size={26} aria-hidden="true" /><span><strong>Crear una sala</strong><small>Cada persona juega desde su pantalla.</small></span></a>
       </fieldset>
       <Rulebook id={id} />

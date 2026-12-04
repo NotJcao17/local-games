@@ -230,7 +230,7 @@ textarea { resize: vertical; }
 .speaker-order { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; padding: 0; justify-content: center; list-style: none; counter-reset: speaker; }
 .speaker-order li { border-radius: 6px; background: var(--game-color); padding: 6px 9px; font-weight: 750; counter-increment: speaker; overflow-wrap: anywhere; }
 .speaker-order li::before { content: counter(speaker) ". "; color: var(--accent); }
-.result-word { display: grid; gap: 2px; padding: 12px 17px; border-radius: 10px; background: var(--game-color); }
+.result-word { display: grid; gap: 2px; max-width: 100%; padding: 12px 17px; border-radius: 10px; background: var(--game-color); overflow-wrap: anywhere; }
 .result-word strong { font-size: 1.65rem; font-family: var(--display); }
 .result-word span { font-size: .94rem; color: var(--accent); font-weight: 720; }
 .scoreboard, .answers-table, .roster, .phase-report { width: min(100%, 510px); text-align: left; }
@@ -246,6 +246,7 @@ textarea { resize: vertical; }
 .moderator-finish .field { flex: 1 1 210px; }
 .audio-box { margin: 16px auto 0; width: min(420px, calc(100% - 24px)); border: 1px solid #a7add0; border-radius: 12px; padding: 11px; background: var(--game-color); display: grid; gap: 7px; text-align: center; }
 .audio-box .button { justify-self: center; }
+.stage-content .audio-box { margin: 0; width: min(100%, 420px); }
 .audio-meter { display: flex; gap: 9px; align-items: center; color: var(--accent); font-size: .87rem; }
 .audio-meter progress { flex: 1; min-width: 0; }
 .answer-row { display: grid; gap: 6px; grid-template-columns: .7fr 1fr auto; border-bottom: 1px solid var(--line); padding: 7px 0; overflow-wrap: anywhere; }

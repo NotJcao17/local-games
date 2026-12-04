@@ -46,6 +46,7 @@ const stageNames = {
   "m-ready": "Escucha", "m-answer": "Respuestas", "m-result": "Resultado",
   "c-handoff": "Turno de pista", "c-clue": "Palabra secreta", "c-place": "Elegir hueco", "c-tie": "Desempate", "c-result": "Resultado",
 };
+const tableStageNames = { "i-vote": "Señalamiento", "m-answer": "Escucha" };
 
 function GamePlay({ state, send, busy, error, connection }) {
   const m = state.match;
@@ -69,7 +70,7 @@ function GamePlay({ state, send, busy, error, connection }) {
     {connection && <p role="status" className="connection">{connection}</p>}
     <div className="play-layout">
       <section aria-label="Turno actual" className="stage" ref={content} tabIndex={-1}>
-        <div className="stage-head"><span>{state.game === "wolf" ? "Noche " + m.night : state.game === "circle" ? "Turno " + m.round : "Ronda " + m.round + " de " + state.settings.rounds} <span className="separator">/</span> {stageNames[m.stage] ?? "Final"}</span><Timer key={m.deadline} deadline={m.deadline} /></div>
+        <div className="stage-head"><span>{state.game === "wolf" ? "Noche " + m.night : state.game === "circle" ? "Turno " + m.round : "Ronda " + m.round + " de " + state.settings.rounds} <span className="separator">/</span> {(local ? tableStageNames[m.stage] : null) ?? stageNames[m.stage] ?? "Final"}</span><Timer key={m.deadline} deadline={m.deadline} /></div>
         <ErrorLine message={error} />
         <PlayView key={matchKey} {...{ state, send, busy, expired, next, reset, name }} />
       </section>
