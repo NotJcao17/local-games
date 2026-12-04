@@ -260,11 +260,13 @@ textarea { resize: vertical; }
 .board-ring::before { content: ""; position: absolute; inset: 14% 13%; border: 2px dotted #a47c2b; border-radius: 50%; }
 .board-ring li { display: grid; align-content: center; position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: max-content; max-width: 34%; min-height: 40px; text-align: center; padding: 3px 8px; border: 1px solid #ab8a3b; background: var(--game-color); border-radius: 7px; overflow-wrap: break-word; line-height: 1.12; }
 .board-ring li span { font-size: .73rem; font-weight: 800; color: var(--accent); }
+.board-ring li strong { min-inline-size: 0; }
 .board-ring.sequence { width: auto; height: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-inline: 12px; }
 .board-ring.sequence::before { display: none; }
 .board-ring.sequence li { position: static; transform: none; }
 .clue-plus { color: var(--accent); }
 .gap-choices .choice { overflow-wrap: break-word; }
+.gap-choices .choice > span:not(.clue-plus) { min-inline-size: 0; }
 
 @media (max-width: 1030px) {
   .container:not(.narrow) { width: calc(100% - 56px); }
