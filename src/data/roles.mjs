@@ -1,0 +1,48 @@
+// Mecánicas de referencia de Ultimate Edition. Las fichas y el texto de Ronda son originales.
+const catalog = [
+  ["villager", "Aldeano", "Villager", "village", 1, true, "día", "Tu fuerza está en escuchar, debatir y votar con la aldea."],
+  ["wolf", "Lobo", "Werewolf", "pack", -6, true, "noche", "Conoces a los demás lobos. Elijan en secreto a quién atacar por la noche."],
+  ["seer", "Vidente", "Seer", "village", 7, true, "noche", "Cada noche puedes averiguar si la persona que señalas parece lobo."],
+  ["apprentice", "Aprendiz", "Apprentice Seer", "village", 4, true, "noche", "Heredas la visión cuando muere la última persona con el rol de Vidente."],
+  ["aura", "Lectora de auras", "Aura Seer", "village", 3, true, "noche", "Descubre si alguien tiene un rol especial. Aldeanos y lobos comunes parecen ordinarios."],
+  ["guard", "Guardián", "Bodyguard", "village", 3, true, "noche", "Protege a alguien por una noche. No puedes elegirte ni repetir a la persona de anoche."],
+  ["cupid", "Cupido", "Cupid", "village", -3, false, "primera noche", "Vincula a dos personas. Si una cae, la otra también. Si pertenecen a bandos opuestos, deben ser las últimas dos en pie."],
+  ["diseased", "Portador", "Diseased", "village", 3, true, "pasivo", "Si la manada te elimina, pierde su ataque la noche siguiente."],
+  ["ghost", "Fantasma", "Ghost", "village", 2, false, "noche", "Sales de la partida la primera noche. Después puedes dejar una letra por noche como mensaje, sin señalar a nadie por su nombre."],
+  ["hunter", "Cazadora", "Hunter", "village", 3, true, "al caer", "Si te eliminan, puedes llevar contigo a otra persona antes de que continúe la partida."],
+  ["vampireHunter", "Cazavampiros", "Vampire Hunter", "village", 3, false, "al caer", "Al morir, eliminas al vampiro más cercano según el orden de la mesa."],
+  ["idiot", "Temerario", "Idiot", "village", 2, false, "votación", "En las votaciones de sí o no, siempre votas por eliminar a la persona nominada."],
+  ["lycan", "Licántropo", "Lycan", "village", -1, true, "pasivo", "Eres del pueblo, pero la Vidente te percibe como lobo."],
+  ["magician", "Mago", "Magician", "village", 4, false, "noche", "Tienes un rescate y una eliminación para usar durante la partida. Puedes emplear ambos la misma noche."],
+  ["martyr", "Mártir", "Martyr", "village", 3, false, "votación", "Puedes ocupar el lugar de la persona expulsada justo antes de que se anuncie su rol."],
+  ["mason", "Masón", "Mason", "village", 2, true, "primera noche", "Conoces a los demás masones. En la variante moderada, mencionar la sociedad puede acarrear una eliminación."],
+  ["mayor", "Alcaldesa", "Mayor", "village", 2, true, "votación", "Tu voto cuenta doble durante el día."],
+  ["hag", "Desterradora", "Old Hag", "village", 1, false, "noche", "Elige a otra persona para dejarla fuera del debate y de la votación de mañana. Durante el día queda a salvo."],
+  ["oldMan", "Anciano", "Old Man", "village", 0, false, "pasivo", "Si la noche alcanza el número de lobos vivos más uno, mueres."],
+  ["detective", "Investigadora", "P. I.", "village", 3, false, "una noche", "Elige a alguien una vez. Descubres si hay un lobo entre esa persona y sus dos vecinos en la mesa."],
+  ["pacifist", "Pacifista", "Pacifist", "village", -2, false, "votación", "En las votaciones de sí o no, siempre votas por salvar a la persona nominada."],
+  ["priest", "Sacerdotisa", "Priest", "village", 3, false, "una noche", "Bendice a otra persona una sola vez. El siguiente intento de eliminarla falla, incluso si ya moriste."],
+  ["prince", "Príncipe", "Prince", "village", 3, true, "votación", "Sobrevives a la primera expulsión por voto y tu rol queda al descubierto."],
+  ["spellcaster", "Hechicera del silencio", "Spellcaster", "village", 1, false, "noche", "Puedes silenciar a alguien para el debate de mañana. Conserva el voto. No puedes repetir objetivo."],
+  ["tough", "Resistente", "Tough Guy", "village", 3, true, "pasivo", "Si los lobos te atacan, caes al final de la noche siguiente."],
+  ["troublemaker", "Agitadora", "Troublemaker", "village", 2, false, "una noche", "Una vez por partida, activa una segunda expulsión para el día siguiente."],
+  ["witch", "Bruja", "Witch", "village", 4, false, "noche", "Una vez puedes rescatar a una víctima de la noche y una vez puedes eliminar a otra persona."],
+  ["sorcerer", "Hechicero", "Sorcerer", "pack", -3, true, "noche", "Buscas a la Vidente cada noche. La manada no te conoce y tú no despiertas con ella."],
+  ["minion", "Cómplice", "Minion", "pack", -6, true, "primera noche", "Conoces a la manada y quieres que gane, pero no participas en sus ataques. Ronda te reparte como rol propio."],
+  ["cub", "Lobezno", "Wolf Cub", "pack", -8, false, "noche", "Atacas con la manada. Si caes, en la noche siguiente la manada dispone de dos ataques."],
+  ["cursed", "Maldita", "Cursed", "village", -3, true, "noche", "Comienzas del lado de la aldea. Un ataque de la manada te convierte en lobo en lugar de eliminarte."],
+  ["double", "Doble", "Doppelgänger", "village", -2, false, "primera noche", "Elige a otra persona en secreto. Si muere, heredas su rol y su bando."],
+  ["drunk", "Sonámbulo", "Drunk", "village", -3, false, "tercera noche", "Crees que eres aldeano hasta la tercera noche. A partir de entonces conoces y puedes usar tu rol real."],
+  ["soulmates", "Almas gemelas", "Soulmates", "solo", null, false, "por Cupido", "Es un vínculo superpuesto al rol de cada persona. Si una cae, cae la otra. Si tienen bandos distintos, ganan únicamente si quedan juntas al final."],
+  ["cult", "Líder del culto", "Cult Leader", "solo", 1, false, "noche", "Recluta a alguien cada noche sin que lo sepa. Ganas si al final todos los sobrevivientes pertenecen a tu culto."],
+  ["hoodlum", "Pandillero", "Hoodlum", "solo", 0, false, "primera noche", "Señala a dos personas al comienzo. Para ganar necesitas sobrevivir y que las dos hayan sido eliminadas."],
+  ["tanner", "Curtidora", "Tanner", "solo", 1, true, "votación", "Tu objetivo es que la aldea te expulse mediante el voto del día."],
+  ["loneWolf", "Lobo solitario", "Lone Wolf", "solo", -5, false, "noche", "Atacas con la manada, pero quieres ser el único lobo que quede con vida cuando ganen los lobos."],
+  ["vampire", "Vampiro", "Vampire", "solo", -7, false, "noche", "La facción vampira elige una víctima por noche. Lleva por separado su marca y su condición de victoria."],
+  ["amulet", "Amuleto", "Amulet of Protection", "village", null, false, "noche", "Es un objeto, además del rol. Pasa entre jugadores según la pauta del narrador y protege a su portador."],
+];
+
+export const roles = Object.fromEntries(catalog.map(([id, name, original, team, weight, auto, timing, description]) => [id, { id, name, original, team, weight, auto, timing, description }]));
+export const teamLabels = { village: "Aldea", pack: "Manada", solo: "Objetivo propio" };
+export const deckRoles = catalog.map(([id]) => id).filter(id => !["villager", "wolf", "soulmates", "amulet"].includes(id));
+export const wolfKinds = ["wolf", "cub", "loneWolf"];
