@@ -25,7 +25,7 @@ npm start
 
 - **Luna de Lobos.** La opción guiada resuelve las acciones, los votos y la partida. La opción con narrador admite roles avanzados y añade reparto privado, guía de activación, notas, cambios de rol y registro de bajas. En sala, el anfitrión actúa como narrador; en un celular, el narrador se queda fuera de la lista.
 - **El Impostor.** Categorías seleccionables, palabras del grupo con pistas opcionales, aportaciones privadas en sala, varias vueltas de pistas, desempate y último intento configurable. El texto personalizado admite el formato `palabra | pista` en cada línea.
-- **Pista Oculta.** Puntos separados por título y artista. Respuestas de opción múltiple o texto con corrección manual. Usa previews de Deezer según disponibilidad regional. El anfitrión puede cambiar un fragmento que falle. Requiere conexión incluso en un celular.
+- **Pista Oculta.** Puntos separados por título y artista. Respuestas de opción múltiple o texto con corrección manual. Usa previews de Deezer según disponibilidad regional y puede cargarlos directamente desde el navegador si el servidor no responde. El anfitrión puede cambiar un fragmento que falle. Requiere conexión incluso en un celular.
 - **Círculo.** Asociación cooperativa con posiciones secretas, pistas de una palabra, votos simultáneos cuando cada quien usa su pantalla, y un tablero que crece con los aciertos. Ajusta las palabras de inicio, la meta, el reloj y las vidas.
 
 El catálogo de Luna de Lobos toma como referencia el manual de Ultimate Edition. Las fichas con etiqueta «Guiado» tienen lógica integrada; el resto usa el modo de narrador. El Amuleto y las Almas gemelas se aplican como elementos adicionales del reparto.

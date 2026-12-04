@@ -140,6 +140,7 @@ export function musicView(room, viewer) {
   return {
     choices: open && viewer ? m.choices : null,
     audio: open ? (room.mode === "local" ? "/api/audio/" + m.track : "/api/rooms/" + room.code + "/audio/" + m.audioKey) : null,
+    deezerId: open && viewer ? m.track : null,
     result: m.result, scores: m.scores, canSkip: Boolean(m.deck.length && (!Object.keys(m.answers).length || m.deadline && Date.now() >= m.deadline)),
   };
 }

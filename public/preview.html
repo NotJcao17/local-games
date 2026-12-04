@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es"><head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://api.deezer.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Fragmento de Deezer</title>
+</head><body><script>
+(() => {
+  const [id, request] = location.hash.slice(1).split(":");
+  if (!/^\d{1,12}$/.test(id) || !/^\d+(?:-\d+){3}$/.test(request) || parent === window) return;
+  function reply(value) {
+    let url = null;
+    try {
+      const candidate = new URL(value);
+      if (candidate.protocol === "https:" && /(^|\.)dzcdn\.net$/.test(candidate.hostname)) url = candidate.href;
+    } catch {}
+    parent.postMessage({ request, url }, "*");
+  }
+  window.rondaPreview = track => reply(track?.preview);
+  const source = document.createElement("script");
+  source.src = "https://api.deezer.com/track/" + id + "?output=jsonp&callback=rondaPreview";
+  source.onerror = () => reply(null);
+  document.head.append(source);
+})();
+</script></body></html>

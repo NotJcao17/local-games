@@ -1,29 +1,63 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Disc3, Headphones, Music2, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { Button, ErrorLine, Field, PrivateCard, Scoreboard, Wait } from "./shared.jsx";
+import { browserPreview, clearBrowserPreview } from "./deezer.mjs";
 
-function AudioClip({ src, seconds }) {
+function AudioClip({ src, trackId, seconds }) {
   const audio = useRef(null);
-  const [attempt, setAttempt] = useState(0);
+  const request = useRef(null);
+  const direct = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const player = audio.current;
+    return () => {
+      request.current?.abort();
+      player?.pause();
+    };
+  }, []);
+
   async function toggle() {
     const player = audio.current;
     if (playing) return player.pause();
-    if (failed) { player.src = src + "?retry=" + (attempt + 1); setAttempt(attempt + 1); }
+    if (request.current) return;
+    if (failed && !direct.current) player.load();
     if (player.currentTime >= seconds - 0.1 || player.ended) player.currentTime = 0;
+    const controller = new AbortController();
+    request.current = controller;
     setFailed(false);
+    setReady(false);
     setLoading(true);
-    try { await player.play(); }
-    catch { setFailed(true); }
-    finally { setLoading(false); }
+    try {
+      try { await player.play(); }
+      catch (error) {
+        if (controller.signal.aborted) return;
+        if (error.name === "NotAllowedError") { setReady(true); return; }
+        if (direct.current) clearBrowserPreview(trackId);
+        const preview = await browserPreview(trackId, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!preview) { setFailed(true); return; }
+        direct.current = true;
+        player.src = preview;
+        try { await player.play(); }
+        catch (nextError) {
+          if (controller.signal.aborted) return;
+          if (nextError.name === "NotAllowedError") setReady(true);
+          else setFailed(true);
+        }
+      }
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
   }
   return <div className="audio-box">
-    <audio ref={audio} src={src + (attempt ? "?retry=" + attempt : "")} preload="none" playsInline
+    <audio ref={audio} src={src} preload="none" playsInline
       onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-      onError={() => { setFailed(true); setPlaying(false); setLoading(false); }}
+      onError={() => { if (!request.current) setFailed(true); setPlaying(false); }}
       onTimeUpdate={event => {
         const player = event.currentTarget;
         const time = player.currentTime;
@@ -32,6 +66,7 @@ function AudioClip({ src, seconds }) {
       }} />
     <Button type="button" variant="outline" icon={failed ? RotateCcw : playing ? Pause : Play} onClick={toggle} disabled={loading}>{loading ? "Cargando audio…" : failed ? "Reintentar audio" : playing ? "Pausar fragmento" : "Reproducir fragmento"}</Button>
     <div className="audio-meter"><progress value={elapsed} max={seconds} aria-label="Avance del fragmento" /><span>{Math.floor(elapsed)} / {seconds} s</span></div>
+    {ready && <p role="status">El fragmento está listo. Toca reproducir para escucharlo.</p>}
     {failed && <ErrorLine message="No se pudo reproducir el fragmento. Reintenta o pide al anfitrión que cambie de canción." />}
   </div>;
 }
@@ -62,7 +97,7 @@ export function Music({ state, send, busy, expired, next, reset, name }) {
       </form>
     </div>;
     return <>
-      {!expired && (m.canAct || local) && <AudioClip src={m.audio} seconds={state.settings.clip} />}
+      {!expired && (m.canAct || local) && <AudioClip src={m.audio} trackId={m.deezerId} seconds={state.settings.clip} />}
       {!m.canAct || expired ? <Wait text={expired ? "Se acabó el tiempo para responder." : "Las respuestas aparecerán cuando cierre la ronda."}>{expired ? "Tiempo agotado" : "Respuesta guardada"}</Wait> :
         local ? <PrivateCard name={name(m.handoff)} label="Respuesta privada">{form}</PrivateCard> : form}
       {state.host && <div className="stage-tools">
