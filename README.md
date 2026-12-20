@@ -1,42 +1,135 @@
+<div align="center">
+
+<img src="public/ronda.svg" width="88" alt="Ronda logo">
+
 # Ronda
 
-Cuatro juegos de sobremesa en español. Jueguen pasando un celular o con varios dispositivos en una sala con código.
+**Four party games in Spanish for playing with friends, on one phone or on everyone's.**
 
-## Ejecutar
+*No accounts, no installs, no board: open the page and start the round.*
 
-Requiere Node.js 24 o posterior.
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![Node.js](https://img.shields.io/badge/Node.js-24+-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
-```sh
+<br>
+
+<img src="docs/screenshots/home.webp" width="820" alt="Ronda home page">
+
+</div>
+
+---
+
+## 🎲 The Games
+
+| Game | Type | Players | Time |
+| :--- | :--- | :---: | :---: |
+| 🐺 **Luna de Lobos** | Social deduction, Werewolf style | 5–24 | 20–45 min |
+| 🎭 **El Impostor** | Everyone knows the word except one | 3–24 | 5–15 min |
+| 🎵 **Pista Oculta** | Guess the song from a short clip | 2–24 | 10–25 min |
+| ⭕ **Círculo** | Cooperative word association | 2–12 | 10–20 min |
+
+---
+
+## 📸 Screenshots
+
+<div align="center">
+
+<img src="docs/screenshots/wolf-role.webp" height="420" alt="Luna de Lobos: secret role card">&nbsp;
+<img src="docs/screenshots/impostor-card.webp" height="420" alt="El Impostor: secret word card">&nbsp;
+<img src="docs/screenshots/music.webp" height="420" alt="Pista Oculta: the DJ's screen">&nbsp;
+<img src="docs/screenshots/circle.webp" height="420" alt="Círculo: writing a clue for a secret position">
+
+<br><br>
+
+<img src="docs/screenshots/games.webp" width="410" alt="Choosing a game">&nbsp;
+<img src="docs/screenshots/room.webp" width="410" alt="Online room with its code and settings">
+
+</div>
+
+---
+
+## ✨ Features
+
+- 📱 **One phone**: pass it around; secret cards stay hidden until their owner opens them.
+- 👥 **Online rooms**: share a 5-character code and everyone plays on their own screen.
+- 🔒 **Secrets stay secret**: the server only sends each player what they are allowed to see.
+- 🐺 **Guided or narrated**: Ronda runs the werewolf night by itself, or helps a human narrator with
+  advanced roles.
+- ✍️ **Your own words** in El Impostor, on top of 456 included words in 12 categories.
+- ⚙️ Adjustable rounds, timers, lives, roles and hints.
+- ⏳ Rooms disappear after 12 hours without changes.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 7, plain CSS |
+| **Game engine** | Plain JavaScript modules shared by the browser and the server |
+| **Local server** | Node.js with its built-in SQLite |
+| **Production** | Cloudflare Workers, D1 and Durable Objects (WebSocket updates) |
+| **Music** | Deezer 30-second previews |
+
+---
+
+## 🏗️ Project Structure
+
+```
+local-games/
+├── src/
+│   ├── engine/     # Rules of each game and rooms
+│   ├── data/       # Games, roles, words and songs
+│   └── ui/         # Screens
+├── server/         # Room API, with Node and Cloudflare adapters
+├── drizzle/        # Database migration
+└── test/           # Engine and API tests
+```
+
+---
+
+## 🚀 Getting Started
+
+Requires **Node.js 24 or newer**.
+
+```bash
+git clone https://github.com/NotJcao17/local-games.git
+cd local-games
 npm ci
-npm run dev
+npm run dev        # http://localhost:5173
 ```
 
-Vite imprime la dirección local y las de red. Los dispositivos en una misma red pueden usar la dirección de red del equipo anfitrión. La partida de un solo celular vive en el navegador. Las salas del servidor local se guardan en `.ronda/rooms.sqlite`; usa `RONDA_DB_PATH` para cambiar la ubicación. Las salas caducan después de doce horas sin cambios.
+Phones on the same Wi-Fi can join through the network address that Vite prints.
 
-```sh
-npm test
+| Command | What it does |
+| :--- | :--- |
+| `npm run dev` | Development server with the room API |
+| `npm test` | Engine and API tests |
+| `npm run build` | Production build |
+| `npm start` | Serves the build at `http://localhost:4173` |
+
+### Deploying to Cloudflare
+
+Create a database with `npx wrangler d1 create ronda-rooms`, put your own `account_id` and
+`database_id` in `wrangler.jsonc`, and run:
+
+```bash
+npx wrangler d1 migrations apply DB --remote
 npm run build
-npm start
+npx wrangler deploy
 ```
 
-`npm start` sirve el build en el puerto 4173 o el que indique `PORT`. El mismo build produce un Worker en `dist/server/index.js` para Sites. Usa una base Cloudflare D1 con el binding `DB` y la migración `drizzle/0000_rooms.sql`.
+---
 
-## Juegos
+## ⚖️ Disclaimer
 
-- **Luna de Lobos.** La opción guiada resuelve las acciones, los votos y la partida. La opción con narrador admite roles avanzados y añade reparto privado, guía de activación, notas, cambios de rol y registro de bajas. En sala, el anfitrión actúa como narrador; en un celular, el narrador se queda fuera de la lista.
-- **El Impostor.** Jueguen con categorías y palabras propias (`palabra | pista`). En un celular, pasen el teléfono para el reparto. Después señalen en persona y registren a quien recibió más señalamientos o a quienes empataron. El último intento también es en voz alta. En sala, cada quien vota desde su pantalla.
-- **Pista Oculta.** En un celular, el DJ reproduce el fragmento, comprueba la respuesta oral y otorga un punto a quien acierte primero. El acierto puede requerir el título, el título y el artista, o cualquiera de los dos. En sala se mantienen las respuestas de opción múltiple o texto y se puntúan el título y el artista por separado. Los fragmentos de Deezer requieren conexión y pueden cambiarse si fallan.
-- **Círculo.** Asociación cooperativa con posiciones secretas, pistas de una palabra, votos simultáneos cuando cada quien usa su pantalla, y un tablero que crece con los aciertos. Ajusta las palabras de inicio, la meta, el reloj y las vidas.
+Music clips come from Deezer's public previews and belong to their respective owners. Luna de Lobos
+is inspired by *Ultimate Werewolf*. Not affiliated with Deezer or Bézier Games.
 
-El catálogo de Luna de Lobos toma como referencia el manual de Ultimate Edition. Las fichas con etiqueta «Guiado» tienen lógica integrada; el resto usa el modo de narrador. El Amuleto y las Almas gemelas se aplican como elementos adicionales del reparto.
+---
 
-## Referencias
-
-- [Ultimate Werewolf — Bézier Games](https://beziergames.com/products/ultimate-werewolf)
-- [Manual de Ultimate Werewolf: Ultimate Edition](https://board-game-rules.com/wp-content/uploads/2025/01/ultimate-werewolf-ultimate-edition_Official-Rules.pdf#page=14)
-- [Hitster — Reglamento oficial](https://hitstergame.com/es-es/pages/como-jugar-original)
-- [One Round? — Devir](https://devirgames.com/one-round-the-party-game-where-everything-connects)
-- [We make it — Risograph, Graphics & Publishing](https://we-make.it/)
-- [Risolve Studio — Risograph Printing & Design](https://risolvestudio.com/)
-
-Las ilustraciones de Ronda se generaron para esta app. El catálogo musical parte de identificadores de Deezer seleccionados del proyecto vecino `music-guessr`.
+<div align="center">
+  Created by <b>Juan Carlos Orozco Nieto</b>
+</div>
