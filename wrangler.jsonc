@@ -1,0 +1,33 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.171.0/config-schema.json",
+  "name": "ronda",
+  "account_id": "924d46aabeb607a0b7627a3599deaa4d",
+  "main": "server/cloudflare.mjs",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ronda-rooms",
+      "database_id": "b78f92ae-a7a2-4095-88c9-b60474735b96",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomUpdates" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomUpdates"] }],
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "728301", "simple": { "limit": 8, "period": 60 } },
+    { "name": "JOIN_LIMIT", "namespace_id": "728302", "simple": { "limit": 90, "period": 60 } },
+    { "name": "ROOM_LIMIT", "namespace_id": "728303", "simple": { "limit": 360, "period": 60 } },
+    { "name": "AUDIO_LIMIT", "namespace_id": "728304", "simple": { "limit": 180, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

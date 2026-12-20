@@ -33,3 +33,19 @@ test("API de salas: creación, concurrencia, autorización, sincronización y re
   assert.equal(reset.match, null);
   db.close();
 });
+
+test("la API hace cumplir el límite de bytes incluso sin Content-Length", async () => {
+  const data = new TextEncoder().encode("x".repeat(20000));
+  let reads = 0;
+  let canceled = false;
+  const body = new ReadableStream({
+    pull(controller) { reads++; controller.enqueue(data); },
+    cancel() { canceled = true; },
+  });
+  const response = await api(new Request("http://localhost/api/rooms/ABCDE/join", {
+    method: "POST", body, duplex: "half",
+  }), {}, { scheduleWrite() { assert.fail("El cuerpo rechazado no debe entrar a la cola de la sala."); } });
+  assert.equal(response.status, 413);
+  assert.ok(canceled);
+  assert.ok(reads <= 4);
+});

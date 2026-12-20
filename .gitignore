@@ -2,6 +2,7 @@ node_modules/
 dist/
 .ronda/
 .wrangler/
+.dev.vars*
 .env*
 !.env.example
 playwright-report/

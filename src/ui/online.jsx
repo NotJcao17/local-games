@@ -72,7 +72,7 @@ export function OnlineForm({ game, invite }) {
       {!game && <Field label="Código de sala"><input value={code} className="room-code-input" onChange={e => setCode(cleanCode(e.target.value))} autoCapitalize="characters" spellCheck={false} autoComplete="off" required minLength={5} maxLength={5} /></Field>}
       <Field label="Tu nombre"><input value={name} onChange={e => setName(e.target.value)} placeholder="Ej. Dani" maxLength={25} autoComplete="nickname" required /></Field>
       <ErrorLine message={error} />
-      <Button disabled={busy || !name.trim() || !game && code.length !== 5}>{busy ? "Conectando…" : game ? "Crear sala" : "Unirme a la sala"}</Button>
+      <Button disabled={busy || !name.trim() || (!game && code.length !== 5)}>{busy ? "Conectando…" : game ? "Crear sala" : "Unirme a la sala"}</Button>
     </form>
   </main>;
 }
@@ -101,32 +101,111 @@ export function OnlineRoom({ code, render }) {
     if (!token) return;
     let live = true;
     let pending = false;
+    let realtime = false;
+    let socket;
+    let receiving = false;
+    let reconnectTimer;
+    let socketTimer;
+    let delay = 1000;
     const controller = new AbortController();
-    async function poll() {
-      if (!live || pending || document.hidden) return;
+
+    function disconnect() {
+      clearTimeout(socketTimer);
+      const current = socket;
+      socket = null;
+      receiving = false;
+      current?.close();
+    }
+
+    function stop() {
+      live = false;
+      clearInterval(interval);
+      clearTimeout(reconnectTimer);
+      controller.abort();
+      disconnect();
+    }
+
+    function endSession(message) {
+      stop();
+      memoryTokens.delete(code);
+      writeStorage(sessionKey(code), null);
+      setFatal(message);
+    }
+
+    function connect() {
+      if (!live || !realtime || socket || document.hidden || !navigator.onLine || typeof WebSocket === "undefined") return;
+      const url = new URL(path + "/events", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const channel = new WebSocket(url, ["ronda.v1", token]);
+      socket = channel;
+      socketTimer = setTimeout(() => channel.close(), 8000);
+      channel.onmessage = event => {
+        if (!live || socket !== channel) return;
+        let snapshot;
+        try { snapshot = JSON.parse(event.data); } catch { return; }
+        if (!snapshot || snapshot.code !== code || !Number.isSafeInteger(snapshot.version)) return;
+        clearTimeout(socketTimer);
+        receiving = true;
+        delay = 1000;
+        accept(snapshot);
+        setConnection("");
+      };
+      channel.onclose = event => {
+        if (!live || socket !== channel) return;
+        clearTimeout(socketTimer);
+        socket = null;
+        receiving = false;
+        if (event.code === 4403) return endSession("Tu sesión terminó. Puedes volver a unirte si la sala sigue abierta.");
+        setConnection("Reconectando con la sala…");
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, delay);
+        delay = Math.min(delay * 2, 30000);
+      };
+    }
+
+    async function sync() {
+      if (!live || pending || receiving || document.hidden || !navigator.onLine) return;
       pending = true;
       try {
         const url = path + (version.current === null ? "" : "?since=" + version.current);
         const next = await request(url, { token, signal: controller.signal, timeout: 8000 });
-        if (live) { setConnection(""); accept(next); }
+        if (!live) return;
+        accept(next);
+        setConnection("");
+        if (next?.realtime && !realtime) {
+          realtime = true;
+          clearInterval(interval);
+          interval = setInterval(sync, 15000);
+          connect();
+        }
       } catch (e) {
         if (!live) return;
         if ([403, 404].includes(e.status)) {
-          memoryTokens.delete(code);
-          writeStorage(sessionKey(code), null);
-          setFatal(e.message);
-          clearInterval(interval);
+          endSession(e.message);
         } else setConnection("Se perdió la conexión. Intentando reconectar…");
       } finally { pending = false; }
     }
-    const interval = setInterval(poll, 1200);
-    poll();
-    document.addEventListener("visibilitychange", poll);
+
+    function resume() {
+      void sync();
+      connect();
+    }
+
+    function offline() {
+      disconnect();
+      setConnection("Se perdió la conexión. Intentando reconectar…");
+    }
+
+    let interval = setInterval(sync, 1200);
+    resume();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", offline);
     return () => {
-      live = false;
-      controller.abort();
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", poll);
+      stop();
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", offline);
     };
   }, [code, path, token]);
   if (fatal) return <main className="container narrow entry-page"><h1>Sala no disponible</h1><ErrorLine message={fatal} /><a className="button primary" href="#/unirme">Volver a unirme</a></main>;

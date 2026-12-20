@@ -4,12 +4,31 @@ import { streamTrack } from "./music.mjs";
 
 const symbols = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const codeFor = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), byte => symbols[byte & 31]).join("");
-const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
+export const roomCode = /^[A-HJ-NP-Z2-9]{5}$/;
+export const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 
 async function bodyOf(req) {
-  check(Number(req.headers.get("content-length") || 0) < 40000, "La solicitud es demasiado grande.", 413);
-  const text = await req.text();
-  check(text.length < 40000, "La solicitud es demasiado grande.", 413);
+  const limit = 40_000;
+  check(Number(req.headers.get("content-length") || 0) <= limit, "La solicitud es demasiado grande.", 413);
+  const reader = req.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const step = await reader.read();
+        if (step.done) break;
+        bytes += step.value.byteLength;
+        if (bytes > limit) {
+          await reader.cancel().catch(() => {});
+          check(false, "La solicitud es demasiado grande.", 413);
+        }
+        text += decoder.decode(step.value, { stream: true });
+      }
+      text += decoder.decode();
+    } finally { reader.releaseLock(); }
+  }
   try { return JSON.parse(text); } catch { check(false, "La solicitud anticipaba datos JSON."); }
 }
 
@@ -19,7 +38,12 @@ async function existing(store, code) {
   return row.room;
 }
 
-export async function api(req, store) {
+export function onlineView(room, player, realtime) {
+  const view = projectRoom(room, player);
+  return realtime ? { ...view, realtime: true } : view;
+}
+
+export async function api(req, store, { realtime = false, scheduleWrite = action => action() } = {}) {
   try {
     const url = new URL(req.url);
     const parts = url.pathname.split("/").filter(Boolean);
@@ -38,14 +62,14 @@ export async function api(req, store) {
         room.code = codeFor();
         if (await store.create(room, Date.now() + roomTtl)) {
           if (Math.random() < 0.1) await store.prune(Date.now());
-          return json({ token: room.players[0].token, state: projectRoom(room, room.host) }, 201);
+          return json({ token: room.players[0].token, state: onlineView(room, room.host, realtime) }, 201);
         }
       }
       check(false, "No se pudo reservar un código. Inténtalo de nuevo.", 503);
     }
 
     const code = parts[2];
-    check(/^[A-HJ-NP-Z2-9]{5}$/.test(code ?? ""), "El código debe tener cinco caracteres.");
+    check(roomCode.test(code ?? ""), "El código debe tener cinco caracteres.");
     const endpoint = parts[3];
     const token = req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
 
@@ -60,26 +84,28 @@ export async function api(req, store) {
       check(player, "Tu sesión no está en la sala.", 403);
       const version = url.searchParams.get("since");
       if (version !== null && version === String(current.version)) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
-      return json(projectRoom(current, player.id));
+      return json(onlineView(current, player.id, realtime));
     }
     if ((!endpoint || endpoint === "join") && parts.length <= 4 && req.method === "POST") {
       const body = await bodyOf(req);
-      for (let i = 0; i < 8; i++) {
-        const current = await existing(store, code);
-        let player, room;
-        if (endpoint === "join") {
-          ({ room, player } = joinRoom(current, body?.name));
-        } else {
-          player = getPlayer(current, token);
-          check(player, "Tu sesión no está en la sala.", 403);
-          room = changeRoom(current, player.id, body);
+      return await scheduleWrite(async () => {
+        for (let i = 0; i < 8; i++) {
+          const current = await existing(store, code);
+          let player, room;
+          if (endpoint === "join") {
+            ({ room, player } = joinRoom(current, body?.name));
+          } else {
+            player = getPlayer(current, token);
+            check(player, "Tu sesión no está en la sala.", 403);
+            room = changeRoom(current, player.id, body);
+          }
+          if (await store.update(room, current.version, Date.now() + roomTtl)) {
+            const state = onlineView(room, player.id, realtime);
+            return json(endpoint === "join" ? { state, token: player.token } : state);
+          }
         }
-        if (await store.update(room, current.version, Date.now() + roomTtl)) {
-          const state = projectRoom(room, player.id);
-          return json(endpoint === "join" ? { state, token: player.token } : state);
-        }
-      }
-      check(false, "Hubo varios cambios a la vez. Intenta otra vez.", 409);
+        check(false, "Hubo varios cambios a la vez. Intenta otra vez.", 409);
+      });
     }
     return json({ message: "Ruta no disponible." }, 404);
   } catch (err) {
