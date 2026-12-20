@@ -8,6 +8,8 @@
 
 *No accounts, no installs, no board: open the page and start the round.*
 
+<a href="https://ronda.notjcao.workers.dev"><img src="https://img.shields.io/badge/Play-ronda.notjcao.workers.dev-502A93?style=for-the-badge" alt="Play Ronda at ronda.notjcao.workers.dev"></a>
+
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org)
